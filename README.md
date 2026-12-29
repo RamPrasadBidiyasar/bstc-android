@@ -6,6 +6,18 @@ Offline Android practice app for the Rajasthan Pre D.El.Ed. (BSTC) exam 2027, Ge
 It started as a copy of `../cet-android` and is separate from it: own package (`com.bstcabhyas`), signing key and saved
 data, so both apps can be installed on one phone.
 
+## Screenshots
+
+| Today | Subject | Practice | Notes |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/home.webp" width="200" alt="Today: exam countdown, daily goal and what to study next"> | <img src="docs/screenshots/topic.webp" width="200" alt="Topics of one subject and the ways to practise"> | <img src="docs/screenshots/answer.webp" width="200" alt="A practice question with its explanation"> | <img src="docs/screenshots/reader.webp" width="200" alt="A chapter of the notes"> |
+
+| Tests | Result | Revision | Progress |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/mocks.webp" width="200" alt="List of mock tests"> | <img src="docs/screenshots/analysis.webp" width="200" alt="Result and analysis of a mock test"> | <img src="docs/screenshots/revision.webp" width="200" alt="Past mistakes and flashcards"> | <img src="docs/screenshots/progress.webp" width="200" alt="Progress by subject"> |
+
+The progress and scores shown are sample data.
+
 ## Build
 
 ```
