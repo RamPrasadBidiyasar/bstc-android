@@ -1,0 +1,236 @@
+package com.bstcabhyas.ui.screen;
+
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import com.bstcabhyas.R;
+import com.bstcabhyas.data.Bank;
+import com.bstcabhyas.data.BankStore;
+import com.bstcabhyas.data.Question;
+import com.bstcabhyas.data.Subjects;
+import com.bstcabhyas.exam.PracticeSet;
+import com.bstcabhyas.exam.Stats;
+import com.bstcabhyas.store.Progress;
+import com.bstcabhyas.ui.BaseActivity;
+import com.bstcabhyas.ui.Guide;
+import com.bstcabhyas.ui.Nav;
+import com.bstcabhyas.ui.UI;
+import java.util.List;
+
+/**
+ * Topic (board 3): one subject's practice modes and topics with 0–5 level dots.
+ */
+public class TopicActivity extends BaseActivity {
+    private static final String[][] MODES = {
+            {"learn", "सीखें", "हर उत्तर के बाद व्याख्या, कोई टाइमर नहीं"},
+            {"timed", "टाइम्ड 20", "54 सेकंड/प्रश्न, अंत में व्याख्या"},
+            {"format", "ख़ास प्रारूप", "चित्र, स्थिति, कथन, सुमेलन, ‘नहीं’"},
+            {"pyq", "2026 के प्रश्न", "असली परीक्षा की दोनों पालियों से"},
+    };
+    private static final int PYQ_CAP = 50;
+
+    private String subject, mode = "learn";
+    private Bank bank;
+    private LinearLayout body, modes, topics;
+    private TextView cta, masteryText;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        subject = getIntent().getStringExtra("subject");
+        bank = BankStore.get(this);
+        buildSubject();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (topics != null) renderTopics();
+    }
+
+    private void buildSubject() {
+        LinearLayout root = UI.col(this);
+        root.setBackgroundColor(UI.PAPER);
+        body = UI.col(this);
+        UI.pad(body, 20, 18, 20, 12);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(body);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        UI.add(body, UI.backLink(this, "विषय"), 0);
+        LinearLayout head = UI.row(this);
+        LinearLayout ht = UI.col(this);
+        ht.addView(UI.lines(UI.text(this, Subjects.name(subject), 25, UI.INK, UI.BOLD), 1.1f));
+        int share = Subjects.examShare(subject);
+        String meta = bank.bySubject(subject).size() + " प्रश्न · " + bank.topics(subject).size() + " टॉपिक"
+                + (share > 0 ? " · परीक्षा में " + share + " प्रश्न" : "");
+        ht.addView(UI.text(this, meta, 13, UI.MUTED, UI.REG));
+        head.addView(ht, UI.lpW(1));
+        LinearLayout mb = UI.col(this);
+        mb.setGravity(Gravity.CENTER_HORIZONTAL);
+        masteryText = UI.text(this, "", 24, UI.INDIGO, UI.BOLD);
+        mb.addView(masteryText, new LinearLayout.LayoutParams(-2, -2));
+        mb.addView(UI.text(this, "महारत", 12, UI.MUTED, UI.REG), new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
+        ml.leftMargin = UI.dp(this, 12);
+        head.addView(mb, ml);
+        UI.add(body, head, 14);
+
+        modes = UI.col(this);
+        UI.add(body, modes, 14);
+
+        topics = UI.card(this, 16);
+        UI.pad(topics, 0, 6, 0, 6);
+        UI.add(body, topics, 14);
+
+        LinearLayout bar = UI.row(this);
+        UI.pad(bar, 20, 12, 20, 20);
+        bar.setBackgroundColor(UI.PAPER);
+        FrameLayout notes = new FrameLayout(this);
+        notes.setBackground(UI.press(this, UI.outline(this, UI.CARD, 14, UI.BTN_LINE, 1.5f), 14));
+        notes.addView(UI.icon(this, R.drawable.ic_book, UI.INK, 22), new FrameLayout.LayoutParams(UI.dp(this, 22), UI.dp(this, 22), Gravity.CENTER));
+        notes.setContentDescription("नोट्स पढ़ें");
+        notes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Nav.notesFor(TopicActivity.this, subject, null);
+            }
+        });
+        bar.addView(notes, new LinearLayout.LayoutParams(UI.dp(this, 52), UI.dp(this, 52)));
+        Guide.show(this, "topic",
+                Guide.step(modes, "अभ्यास का तरीका चुनें",
+                        "'सीखें' में हर उत्तर के बाद व्याख्या आती है, 'टाइम्ड 20' परीक्षा जैसी गति के लिए है, '2026 के प्रश्न' असली परीक्षा से हैं।"),
+                Guide.step(notes, "इस विषय के नोट्स",
+                        "यह किताब वाला बटन इस विषय के नोट्स खोलता है। पहले नोट्स पढ़ें, फिर उसी टॉपिक का अभ्यास करें।"));
+        cta = UI.button(this, "", UI.INDIGO, UI.CARD);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, UI.dp(this, 52), 1);
+        cl.leftMargin = UI.dp(this, 10);
+        bar.addView(cta, cl);
+        cta.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                start(null);
+            }
+        });
+        root.addView(bar);
+        setContentView(root);
+        renderModes();
+    }
+
+    private int pyqCount() {
+        return Math.min(PYQ_CAP, PracticeSet.build(bank.bySubject(subject), progress(), PYQ_CAP, PracticeSet.Mode.PYQ_ONLY, 1, 0).size());
+    }
+
+    private void renderModes() {
+        modes.removeAllViews();
+        LinearLayout row = null;
+        for (int k = 0; k < MODES.length; k++) {
+            final String[] m = MODES[k];
+            if (k % 2 == 0) {
+                row = UI.row(this);
+                row.setGravity(Gravity.TOP);
+                UI.add(modes, row, 10);
+            }
+            boolean on = m[0].equals(mode);
+            LinearLayout b = UI.col(this);
+            b.setBackground(UI.press(this, UI.outline(this, on ? UI.INDIGO_BG : UI.CARD, 14, on ? UI.INDIGO : UI.LINE, 1.5f), 14));
+            UI.pad(b, 12, 10, 12, 10);
+            b.addView(UI.text(this, m[1], 15, UI.INK, UI.BOLD));
+            b.addView(UI.lines(UI.text(this, m[2], 12, UI.INK2, UI.REG), 1.1f));
+            b.setTranslationY(on ? -UI.dp(this, 1) : 0);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    mode = m[0];
+                    renderModes();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            if (k % 2 == 1) lp.leftMargin = UI.dp(this, 10);
+            row.addView(b, lp);
+        }
+        String label;
+        switch (mode) {
+            case "timed": label = "टाइम्ड शुरू करें · " + PracticeSet.TIMED_SIZE + " प्रश्न"; break;
+            case "format": label = "ख़ास प्रारूप · " + PracticeSet.SIZE + " प्रश्न"; break;
+            case "pyq": label = "2026 के प्रश्न · " + pyqCount() + " प्रश्न"; break;
+            default: label = "सीखना शुरू करें · " + PracticeSet.SIZE + " प्रश्न"; break;
+        }
+        cta.setText(label);
+        UI.withArrow(cta);
+    }
+
+    /** Starts practice in the chosen mode, for one topic or (topic == null) the whole subject. */
+    private void start(String topic) {
+        switch (mode) {
+            case "timed":
+                Nav.practice(this, subject, topic, PracticeSet.Mode.NEW_FIRST.name(), null, null, true, 0);
+                break;
+            case "format":
+                Nav.practice(this, subject, topic, PracticeSet.Mode.FORMATS.name(), null, null);
+                break;
+            case "pyq":
+                Nav.practice(this, subject, topic, PracticeSet.Mode.PYQ_ONLY.name(), null, null, false, PYQ_CAP);
+                break;
+            default:
+                Nav.practice(this, subject, topic, PracticeSet.Mode.NEW_FIRST.name(), null, null);
+                break;
+        }
+    }
+
+    private void renderTopics() {
+        Progress p = progress();
+        masteryText.setText(Math.round(PracticeSet.mastery(bank.bySubject(subject), p) * 100) + "%");
+        topics.removeAllViews();
+        LinearLayout h = UI.row(this);
+        UI.pad(h, 14, 6, 14, 4);
+        TextView a = UI.text(this, "टॉपिक", 12, UI.MUTED, UI.BOLD);
+        a.setLetterSpacing(.04f);
+        h.addView(a, UI.lpW(1));
+        TextView b = UI.text(this, "स्तर 0–5", 12, UI.MUTED, UI.BOLD);
+        b.setLetterSpacing(.04f);
+        h.addView(b);
+        topics.addView(h);
+        for (final String topic : bank.topics(subject)) {
+            List<Question> qs = bank.byTopic(subject, topic);
+            int count = PracticeSet.available(qs, p).size();
+            int[] at = Stats.attempts(qs, p);
+            String meta;
+            if (subject.equals(p.lastSubject) && topic.equals(p.lastTopic)) meta = count + " प्रश्न · अभी चल रहा";
+            else if (at[1] == 0) meta = count + " प्रश्न · शुरू नहीं किया";
+            else meta = count + " प्रश्न · " + Stats.accuracy(at[0], at[1]) + " सही";
+            int level = at[1] == 0 ? 0 : PracticeSet.level(PracticeSet.mastery(qs, p));
+            LinearLayout row = UI.row(this);
+            UI.pad(row, 14, 9, 14, 9);
+            row.setMinimumHeight(UI.dp(this, 44));
+            row.setBackground(UI.press(this, UI.rr(this, 0, 0), 0));
+            LinearLayout t = UI.col(this);
+            t.addView(UI.text(this, topic, 15, UI.INK, UI.SEMI));
+            t.addView(UI.text(this, meta, 12, UI.MUTED, UI.REG));
+            row.addView(t, UI.lpW(1));
+            LinearLayout dots = UI.row(this);
+            dots.setContentDescription("स्तर " + level + " / 5");
+            for (int d = 0; d < 5; d++) {
+                View dot = new View(this);
+                dot.setBackground(UI.rr(this, d < level ? UI.INDIGO : UI.br(0xFFE4DFF5), 4));
+                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(UI.dp(this, 8), UI.dp(this, 8));
+                if (d > 0) dl.leftMargin = UI.dp(this, 3);
+                dots.addView(dot, dl);
+            }
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+            dlp.leftMargin = UI.dp(this, 12);
+            row.addView(dots, dlp);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    start(topic);
+                }
+            });
+            topics.addView(row);
+        }
+    }
+}

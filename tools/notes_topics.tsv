@@ -1,0 +1,61 @@
+# subject code	chapter number	topic codes (as in the BSTC folder's Tools/targets.json) the chapter teaches
+mental	1	
+mental	2	ser
+mental	3	ana odd
+mental	4	cod
+mental	5	blo
+mental	6	dir
+mental	7	clk
+mental	8	sea
+mental	9	mat opr ari age
+mental	10	ven fig
+mental	11	log wrd
+raj	1	
+raj	2	arc
+raj	3	dyn
+raj	4	mod
+raj	5	int adm
+raj	6	for
+raj	7	art
+raj	8	lit
+raj	9	mus
+raj	10	dei fai
+raj	11	soc
+raj	12	phy riv
+raj	13	veg min agr
+raj	14	pol
+raj	15	eco inf pop tou per
+teach	1	
+teach	2	tl
+teach	3	pa
+teach	4	ss
+teach	5	ce
+teach	6	cr
+teach	7	ld
+teach	8	cm
+teach	9	
+hindi	1	
+hindi	2	sn
+hindi	3	sm
+hindi	4	up
+hindi	5	pt
+hindi	6	pv
+hindi	7	vl
+hindi	8	yg
+hindi	9	ek
+hindi	10	ss
+hindi	11	vs
+hindi	12	vv
+hindi	13	mh lk
+eng	1	
+eng	2	te
+eng	3	ar
+eng	4	pr
+eng	5	ks
+eng	6	cn
+eng	7	co er
+eng	8	nr
+eng	9	sp
+eng	10	sy an
+eng	11	ow vo
+eng	12	rc
