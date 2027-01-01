@@ -1,5 +1,6 @@
 package com.bstcabhyas.exam;
 
+import com.bstcabhyas.data.Bank;
 import com.bstcabhyas.store.Progress;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -182,12 +183,12 @@ public final class Plan {
     /**
      * Sets the learner's daily goal to the automatic one, unless a goal was chosen in Settings.
      *
-     * @param progress  Learner's progress; its goal is changed
-     * @param questions Questions in the bank
+     * @param progress Learner's progress; its goal is changed
+     * @param bank     Question bank; an empty one leaves the goal as it is
      */
-    public static void syncAutoGoal(final Progress progress, final int questions) {
-        if (!progress.goalCustom && questions > 0) {
-            int left = Math.max(0, questions - progress.attempts.size());
+    public static void syncAutoGoal(final Progress progress, final Bank bank) {
+        if (!progress.goalCustom && !bank.all().isEmpty()) {
+            int left = bank.all().size() - Weakest.seen(bank, progress);
             progress.goal = progress.plan().autoGoal(left, LocalDate.now(progress.zone));
         }
     }

@@ -27,13 +27,15 @@ public final class PracticeSet {
     public enum Mode { NEW_FIRST, WRONG_ONLY, PYQ_ONLY, FORMATS, QUICK, MIXED }
 
     /**
-     * Questions that can be practised: all but the questions of mock papers not yet submitted, so a mock stays
-     * unseen until it is taken.
+     * Questions that can be practised: all but the questions of mocks and past papers not yet submitted, so a paper stays
+     * unseen until it is taken. A question answered before, when it was still open for practice, stays open. Cancelled
+     * questions are never practised.
      */
     public static List<Question> available(List<Question> pool, Progress p) {
         List<Question> out = new ArrayList<>(pool.size());
         for (Question q : pool) {
-            if (q.isMock()) {
+            if (q.isCancelled()) continue;
+            if ((q.isMock() || q.isPastPaper()) && !p.attempts.containsKey(q.id)) {
                 MockSession m = p.mocks.get(q.paper);
                 if (m == null || !m.submitted) continue;
             }

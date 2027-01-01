@@ -54,7 +54,7 @@ public class HomeActivity extends BaseActivity {
         body.removeAllViews();
         Progress p = progress();
         Bank bank = BankStore.get(this);
-        Plan.syncAutoGoal(p, bank.all().size());
+        Plan.syncAutoGoal(p, bank);
         long now = System.currentTimeMillis();
         LocalDate today = LocalDate.ofEpochDay(p.epochDay(now));
         int goal = Plan.clampGoal(p.goal);
@@ -89,7 +89,7 @@ public class HomeActivity extends BaseActivity {
         int left = examPlan.daysLeft(today);
         String big = left > 0 ? left + " दिन बाकी" : today.isAfter(examPlan.exam) ? "परीक्षा हो चुकी" : "परीक्षा का समय — शुभकामनाएँ!";
         exam.addView(UI.lines(UI.text(this, big, 22, UI.ON_NAVY, UI.BOLD), 1.1f));
-        exam.addView(UI.text(this, "सिलेबस कवर: " + Weakest.coverage(bank, p) + "% · मॉक दिए: " + p.mocksDone() + " / " + bank.mockPapers().size(), 13, UI.NAVY_SOFT, UI.REG));
+        exam.addView(UI.text(this, "सिलेबस कवर: " + Weakest.coverage(bank, p) + "% · मॉक दिए: " + p.submitted(false).size() + " / " + bank.mockPapers().size(), 13, UI.NAVY_SOFT, UI.REG));
         exam.addView(phaseStrip(examPlan, today), phaseLp(12));
         exam.addView(phaseLabels(examPlan, today), phaseLp(5));
         exam.setContentDescription(left + " दिन का प्लान: चरण " + examPlan.phase(today) + " चल रहा है");

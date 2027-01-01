@@ -44,12 +44,17 @@ All content comes from `~/Documents/Learning/BSTC`:
 python3 tools/pack_notes.py            # the five notes books
 ```
 
-- `assets/bank.tsv`: 4,295 practice questions, 399 from the two official 2026 papers (one of the 400 was cancelled),
-  2,000 in ten mocks, and flashcards made from direct practice questions. The packer stops when a question has no
+- `assets/bank.tsv`: 4,295 practice questions, 2,000 in ten mocks, 2,197 in eleven past papers, and flashcards made from direct practice questions. The packer stops when a question has no
   explanation, no answer or not exactly four options.
 - `assets/pics/`: pictures of questions and options, two pixels per dp.
 - `assets/notes/`: chapter HTML with the PDFs' stylesheet, fonts and diagrams. `tools/notes_topics.tsv` links chapters
   to topics.
+- Past papers: 2026 (both shifts), 2025 (both shifts), 2024 and 2016 to 2021. 2021 has 198 questions, as two
+  could not be found, and 2016 has 199, as one is cut off in the only copy. `Tools/past_build.py` in the content folder joins the typed questions with the official answer
+  keys and the recorded corrections; 2019 to 2021 have no usable official key and were solved twice by hand
+  (`Questions/past/src`). Eleven questions (cancelled, or with no right option) have no answer and are never scored.
+  `exam/PastPaper.java` names the papers; numbers 201 and up are saved in the learner's progress, so never change
+  them.
 - Question ids are the keys of saved progress. Do not renumber questions, and do not rebuild the mocks, once the app is
   in use.
 
@@ -60,8 +65,11 @@ phases, mock dates and daily goal follow it.
 
 ## Screens
 
-Home (आज) · Subjects (विषय) → Topic → Practice · Notes → chapter reader · Mocks (मॉक) → live mock → result ·
+Home (आज) · Subjects (विषय) → Topic → Practice · Notes → chapter reader · Mocks (मॉक) → ten mocks or past papers → live paper → result ·
 Revision (रिवीजन) · Progress (प्रगति) → Settings. Progress stays in the app's private files; nothing leaves the phone
 unless the learner shares the progress report.
+
+Past papers have no date and are counted apart from the mocks: they change neither the mock plan nor readiness. Their
+questions reach practice and revision only after the paper is submitted.
 
 Font: Mukta (SIL Open Font License, `app/licenses/Mukta-OFL.txt`).

@@ -75,7 +75,7 @@ public class PracticeActivity extends BaseActivity {
         String m = in.getStringExtra("mode");
         mode = m == null ? PracticeSet.Mode.NEW_FIRST : PracticeSet.Mode.valueOf(m);
         Bank bank = BankStore.get(this);
-        Plan.syncAutoGoal(progress(), bank.all().size());
+        Plan.syncAutoGoal(progress(), bank);
         String[] ids = in.getStringArrayExtra("ids");
         if (ids != null) {
             pool = new ArrayList<>();
@@ -83,6 +83,8 @@ public class PracticeActivity extends BaseActivity {
                 Question q = bank.byId(id);
                 if (q != null) pool.add(q);
             }
+        } else if (mode == PracticeSet.Mode.PYQ_ONLY && subject != null) {
+            pool = bank.pastBySubject(subject, topic);
         } else if (subject != null && in.getStringArrayExtra("topics") != null) {
             pool = bank.byTopics(subject, java.util.Arrays.asList(in.getStringArrayExtra("topics")));
         } else if (subject != null && topic != null) {
@@ -90,7 +92,7 @@ public class PracticeActivity extends BaseActivity {
         } else if (subject != null) {
             pool = bank.bySubject(subject);
         } else {
-            pool = bank.all();
+            pool = mode == PracticeSet.Mode.WRONG_ONLY ? bank.withPast() : bank.all();
         }
         if (title == null) title = topic != null ? topic : subject != null ? Subjects.label(subject) : "मिला-जुला अभ्यास";
         Progress p = progress();
@@ -565,6 +567,8 @@ public class PracticeActivity extends BaseActivity {
         UI.add(body, et, 0);
         TextView msg = UI.lines(UI.text(this, mode == PracticeSet.Mode.WRONG_ONLY
                 ? "जो ग़लतियाँ आज लौटनी थीं, वे हो गईं। नया अभ्यास करें।"
+                : mode == PracticeSet.Mode.PYQ_ONLY
+                ? "आपके दिए पुराने पेपरों में इस टॉपिक का कोई प्रश्न नहीं है। मॉक टैब से कोई और पुराना पेपर दें।"
                 : "इस टॉपिक के सभी प्रश्न अभी उपलब्ध नहीं हैं — मॉक के प्रश्न मॉक देने के बाद खुलते हैं।", 15, UI.INK2, UI.REG), 1.3f);
         msg.setGravity(Gravity.CENTER);
         UI.add(body, msg, 10);

@@ -18,6 +18,7 @@ import com.bstcabhyas.data.BankStore;
 import com.bstcabhyas.data.Question;
 import com.bstcabhyas.data.Subjects;
 import com.bstcabhyas.exam.MockSession;
+import com.bstcabhyas.exam.PastPaper;
 import com.bstcabhyas.exam.Scoring;
 import com.bstcabhyas.store.Progress;
 import com.bstcabhyas.store.Store;
@@ -30,7 +31,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A mock in progress (board 7). App mode: tap an option on each question, palette of all 200. OMR mode: questions are
+ * A mock in progress (board 7). App mode: tap an option on each question, palette of all questions. OMR mode: questions are
  * read on screen and answers go on the bubble sheet. Time runs only while this screen is open and is saved on every change.
  */
 public class MockLiveActivity extends BaseActivity {
@@ -102,7 +103,7 @@ public class MockLiveActivity extends BaseActivity {
             closeSheet();
             return;
         }
-        Toast.makeText(this, "मॉक सेव है — बाद में जारी रखें", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, (PastPaper.isPast(paper) ? "पेपर" : "मॉक") + " सेव है — बाद में जारी रखें", Toast.LENGTH_SHORT).show();
         super.onBackPressed();
     }
 
@@ -133,7 +134,7 @@ public class MockLiveActivity extends BaseActivity {
         head.setBackgroundColor(UI.CARD);
         UI.pad(head, 18, 14, 18, 10);
         LinearLayout ht = UI.col(this);
-        ht.addView(UI.text(this, String.format(Locale.US, "मॉक टेस्ट %02d", paper), 16, UI.INK, UI.BOLD));
+        ht.addView(UI.text(this, PastPaper.titleOf(paper), 16, UI.INK, UI.BOLD));
         ht.addView(UI.text(this, qs.size() + " प्रश्न · " + qs.size() * Scoring.RIGHT_MARKS + " अंक · नेगेटिव नहीं" + (omr ? " · OMR" : ""), 12, UI.MUTED, UI.REG));
         head.addView(ht, UI.lpW(1));
         timer = UI.text(this, "", 17, UI.INK, UI.BOLD);

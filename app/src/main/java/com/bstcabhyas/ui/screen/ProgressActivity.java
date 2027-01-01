@@ -29,8 +29,6 @@ import com.bstcabhyas.ui.widget.BarView;
 import com.bstcabhyas.ui.widget.RingView;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -61,7 +59,7 @@ public class ProgressActivity extends BaseActivity {
         body.removeAllViews();
         Progress p = progress();
         Bank bank = BankStore.get(this);
-        com.bstcabhyas.exam.Plan.syncAutoGoal(p, bank.all().size());
+        com.bstcabhyas.exam.Plan.syncAutoGoal(p, bank);
         long now = System.currentTimeMillis();
         long today = p.epochDay(now);
 
@@ -107,7 +105,7 @@ public class ProgressActivity extends BaseActivity {
         List<Question> mcqs = bank.all();
         int[] at = Stats.attempts(mcqs, p);
         double acc = at[1] == 0 ? Double.NaN : at[0] / (double) at[1];
-        List<MockSession> done = submittedByTime(p);
+        List<MockSession> done = p.submitted(false);
         double avg = Double.NaN;
         int k = Math.min(3, done.size());
         if (k > 0) {
@@ -155,18 +153,6 @@ public class ProgressActivity extends BaseActivity {
         tl.leftMargin = UI.dp(this, 16);
         c.addView(t, tl);
         return c;
-    }
-
-    private static List<MockSession> submittedByTime(Progress p) {
-        List<MockSession> done = new ArrayList<>();
-        for (MockSession m : p.mocks.values()) if (m.submitted) done.add(m);
-        Collections.sort(done, new Comparator<MockSession>() {
-            @Override
-            public int compare(MockSession a, MockSession b) {
-                return Long.compare(a.submittedAt, b.submittedAt);
-            }
-        });
-        return done;
     }
 
     private static int marks(Bank bank, MockSession m) {
@@ -388,7 +374,7 @@ public class ProgressActivity extends BaseActivity {
     private View totals(Progress p, Bank bank) {
         LinearLayout r = UI.row(this);
         int total = bank.all().size();
-        r.addView(tile(String.format(Locale.US, "%,d", p.attempts.size()), "प्रश्न हल किए (" + String.format(Locale.US, "%,d", total) + " में से)"), UI.lpW(1));
+        r.addView(tile(String.format(Locale.US, "%,d", Weakest.seen(bank, p)), "प्रश्न हल किए (" + String.format(Locale.US, "%,d", total) + " में से)"), UI.lpW(1));
         int secs = 0;
         for (Progress.Day d : p.days.values()) secs += d.secs;
         String time = secs >= 3600 ? (secs / 3600) + " घंटे" : (secs / 60) + " मिनट";
@@ -409,11 +395,11 @@ public class ProgressActivity extends BaseActivity {
     private View milestones(Progress p, Bank bank) {
         LinearLayout c = card();
         c.addView(UI.text(this, "अगला पड़ाव", 15, UI.INK, UI.BOLD));
-        int done = p.attempts.size(), total = bank.all().size();
+        int done = Weakest.seen(bank, p), total = bank.all().size();
         int next = ProgressStats.nextMilestone(done, total);
         UI.add(c, milestone(String.format(Locale.US, "%,d प्रश्न हल करें", next),
                 String.format(Locale.US, "%,d / %,d", Math.min(done, next), next), Math.min(1f, done / (float) next)), 8);
-        int mocks = p.mocksDone(), papers = bank.mockPapers().size();
+        int mocks = p.submitted(false).size(), papers = bank.mockPapers().size();
         UI.add(c, milestone("सभी " + papers + " मॉक दें", mocks + " / " + papers, mocks / (float) papers), 10);
         return c;
     }

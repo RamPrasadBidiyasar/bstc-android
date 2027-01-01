@@ -14,6 +14,7 @@ import com.bstcabhyas.data.Question;
 import com.bstcabhyas.data.Subjects;
 import com.bstcabhyas.exam.MockInsights;
 import com.bstcabhyas.exam.MockSession;
+import com.bstcabhyas.exam.PastPaper;
 import com.bstcabhyas.exam.Scoring;
 import com.bstcabhyas.exam.Stats;
 import com.bstcabhyas.store.Progress;
@@ -32,7 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** A submitted mock's result (board 8): score, trend, three lessons, subject table, format accuracy, next steps. */
+/** A submitted mock's or past paper's result (board 8): score, trend, three lessons, subject table, format accuracy, next steps. */
 public class MockAnalysisActivity extends BaseActivity {
     private static final int ROW_WEAK_BG = 0xFFFDF1EC, SLOW = 0xFF9A4A06;
     /** An answer given faster than this was hardly read; the exam allows 54 seconds a question. */
@@ -67,7 +68,7 @@ public class MockAnalysisActivity extends BaseActivity {
         LinearLayout head = UI.row(this);
         head.addView(UI.backLink(this, ""));
         LinearLayout ht = UI.col(this);
-        ht.addView(UI.text(this, String.format(Locale.US, "मॉक टेस्ट %02d · परिणाम", paper), 20, UI.INK, UI.BOLD));
+        ht.addView(UI.text(this, PastPaper.titleOf(paper) + " · परिणाम", 20, UI.INK, UI.BOLD));
         LocalDate day = Instant.ofEpochMilli(s.submittedAt).atZone(p.zone).toLocalDate();
         ht.addView(UI.text(this, UI.hindiDate(day) + " · " + duration(s.elapsed(s.submittedAt)), 12, UI.MUTED, UI.REG));
         LinearLayout.LayoutParams htl = UI.lpW(1);
@@ -84,14 +85,14 @@ public class MockAnalysisActivity extends BaseActivity {
         for (View v : cards) UI.add(body, v, 14);
         Guide.show(this, "analysis",
                 Guide.step(cards.get(3), "विषय-वार",
-                        "किस विषय में कितने अंक मिले, यहाँ दिखता है। किसी विषय पर टैप करके उसी का अभ्यास खोलें; इस मॉक के ग़लत उत्तर रिवीजन में जुड़ चुके हैं।"));
+                        "किस विषय में कितने अंक मिले, यहाँ दिखता है। किसी विषय पर टैप करके उसी का अभ्यास खोलें; इस " + kind() + " के ग़लत उत्तर रिवीजन में जुड़ चुके हैं।"));
         Anim.stagger(80, cards.toArray(new View[0]));
 
         // Actions
         final ArrayList<String> wrongIds = new ArrayList<>();
         for (int i = 0; i < qs.size(); i++) {
             int a = s.answers[i];
-            if (a != Scoring.NONE && a != qs.get(i).answerIndex) wrongIds.add(qs.get(i).id);
+            if (a != Scoring.NONE && !qs.get(i).isCancelled() && a != qs.get(i).answerIndex) wrongIds.add(qs.get(i).id);
         }
         if (!wrongIds.isEmpty()) {
             TextView redo = UI.button(this, wrongIds.size() + " ग़लत प्रश्न दोबारा हल करें", UI.INDIGO, UI.CARD);
@@ -99,7 +100,7 @@ public class MockAnalysisActivity extends BaseActivity {
                 @Override
                 public void onClick(View v) {
                     Nav.practice(MockAnalysisActivity.this, null, null, null, wrongIds.toArray(new String[0]),
-                            "मॉक की ग़लतियाँ", false, wrongIds.size());
+                            kind() + " की ग़लतियाँ", false, wrongIds.size());
                 }
             });
             UI.add(body, redo, 14);
@@ -126,6 +127,11 @@ public class MockAnalysisActivity extends BaseActivity {
             }
         });
         UI.add(body, all, 10);
+    }
+
+    /** What the paper is called in a sentence. */
+    private String kind() {
+        return PastPaper.isPast(s.paper) ? "पेपर" : "मॉक";
     }
 
     static String duration(long ms) {
@@ -176,6 +182,14 @@ public class MockAnalysisActivity extends BaseActivity {
         stats.addView(stat(String.valueOf(r.blank), "खाली", UI.ON_NAVY), UI.lpW(1));
         stats.addView(stat(Stats.accuracy(r.right, r.right + r.wrong), "सटीकता", UI.ON_NAVY), UI.lpW(1));
         UI.add(c, stats, 10);
+        PastPaper past = PastPaper.of(paper);
+        if (past != null) {
+            String note = "उत्तर: " + past.key;
+            if (r.cancelled > 0) {
+                note = r.cancelled + " प्रश्न निरस्त या ग़लत छपे थे, इसलिए गिने नहीं गए। " + note;
+            }
+            UI.add(c, UI.lines(UI.text(this, note, 12, UI.NAVY_SOFT, UI.REG), 1.3f), 10);
+        }
         return c;
     }
 
@@ -187,12 +201,11 @@ public class MockAnalysisActivity extends BaseActivity {
         return t;
     }
 
-    /** Marks of the latest mock submitted before this one, or null. */
+    /** Marks of the latest paper of the same kind submitted before this one, or null. */
     private Integer previousMarks(Progress p, int paper) {
         MockSession best = null;
-        for (MockSession m : p.mocks.values()) {
-            if (!m.submitted || m.paper == paper || m.submittedAt > s.submittedAt) continue;
-            if (best == null || m.submittedAt > best.submittedAt) best = m;
+        for (MockSession m : p.submitted(PastPaper.isPast(paper))) {
+            if (m.paper != paper && m.submittedAt <= s.submittedAt) best = m;
         }
         if (best == null) return null;
         return Scoring.score(BankStore.get(this).mock(best.paper), best.answers).marks();
@@ -200,17 +213,10 @@ public class MockAnalysisActivity extends BaseActivity {
 
     private View trendCard(Progress p, Bank bank) {
         LinearLayout c = card();
-        List<MockSession> done = new ArrayList<>();
-        for (MockSession m : p.mocks.values()) if (m.submitted) done.add(m);
-        java.util.Collections.sort(done, new java.util.Comparator<MockSession>() {
-            @Override
-            public int compare(MockSession a, MockSession b) {
-                return Long.compare(a.submittedAt, b.submittedAt);
-            }
-        });
+        List<MockSession> done = p.submitted(PastPaper.isPast(s.paper));
         LinearLayout h = UI.row(this);
-        h.addView(UI.text(this, "मॉक-दर-मॉक प्रगति", 15, UI.INK, UI.BOLD), UI.lpW(1));
-        h.addView(UI.text(this, done.size() + " मॉक", 13, UI.MUTED, UI.SEMI));
+        h.addView(UI.text(this, kind() + "-दर-" + kind() + " प्रगति", 15, UI.INK, UI.BOLD), UI.lpW(1));
+        h.addView(UI.text(this, done.size() + " " + kind(), 13, UI.MUTED, UI.SEMI));
         c.addView(h);
         float[] v = new float[done.size()];
         String[] labels = new String[done.size()], values = new String[done.size()];
@@ -218,7 +224,8 @@ public class MockAnalysisActivity extends BaseActivity {
             MockSession m = done.get(i);
             int marks = Scoring.score(bank.mock(m.paper), m.answers).marks();
             v[i] = marks;
-            labels[i] = String.format(Locale.US, "M%02d", m.paper);
+            PastPaper past = PastPaper.of(m.paper);
+            labels[i] = past == null ? String.format(Locale.US, "M%02d", m.paper) : past.shortTitle;
             values[i] = String.valueOf(marks);
         }
         LineChartView chart = new LineChartView(this);
@@ -227,7 +234,7 @@ public class MockAnalysisActivity extends BaseActivity {
         cl.topMargin = UI.dp(this, 6);
         c.addView(chart, cl);
         if (done.size() == 1) {
-            TextView one = UI.text(this, "अगले मॉक के बाद यहाँ प्रगति की रेखा दिखेगी।", 12, UI.MUTED, UI.REG);
+            TextView one = UI.text(this, "अगले " + kind() + " के बाद यहाँ प्रगति की रेखा दिखेगी।", 12, UI.MUTED, UI.REG);
             c.addView(one);
         }
         return c;
@@ -235,7 +242,7 @@ public class MockAnalysisActivity extends BaseActivity {
 
     private View lessons(Scoring.Result r) {
         LinearLayout c = card();
-        c.addView(UI.text(this, "इस मॉक से 3 सीख", 15, UI.INK, UI.BOLD));
+        c.addView(UI.text(this, "इस " + kind() + " से 3 सीख", 15, UI.INK, UI.BOLD));
         // 1. Blank answers, else hurried ones
         int[] quick = MockInsights.quickGuesses(qs, s, HURRIED_SECONDS);
         String l1b;
@@ -267,7 +274,7 @@ public class MockAnalysisActivity extends BaseActivity {
             String l2b = Subjects.label(slow) + " में " + min + " मिनट";
             String l2 = String.format(Locale.US, " (%d प्रश्न, %.1f मिनट/प्रश्न)", n, per)
                     + (per >= avg * 1.5f
-                    ? String.format(Locale.US, " — औसत (%.1f) से %.1f गुना। अगले मॉक में %d मिनट की सीमा रखें।", avg, per / avg, Math.max(1, Math.round(n * avg * 1.3f)))
+                    ? String.format(Locale.US, " — औसत (%.1f) से %.1f गुना। अगले %s में %d मिनट की सीमा रखें।", avg, per / avg, kind(), Math.max(1, Math.round(n * avg * 1.3f)))
                     : " — सबसे ज़्यादा समय यहीं लगा, पर औसत के आसपास।");
             UI.add(c, lesson(2, UI.SAFFRON_BG, UI.dk(SLOW), l2b, l2), 10);
         }
@@ -402,7 +409,7 @@ public class MockAnalysisActivity extends BaseActivity {
             b.grow(0, delay, 1000);
             delay += 60;
         }
-        if (f.isEmpty()) UI.add(c, UI.text(this, "इस मॉक में कोई उत्तर नहीं भरा गया।", 13, UI.MUTED, UI.REG), 9);
+        if (f.isEmpty()) UI.add(c, UI.text(this, "इस " + kind() + " में कोई उत्तर नहीं भरा गया।", 13, UI.MUTED, UI.REG), 9);
         if (worst != null && worstAcc < .7f) {
             String label = QuestionView.formatLabel(worst);
             TextView n = UI.lines(UI.text(this, label + " सबसे कमज़ोर: विषय के “ख़ास प्रारूप” मोड में इन्हीं का अभ्यास करें।", 13, UI.INK2, UI.REG), 1.3f);
@@ -418,6 +425,7 @@ public class MockAnalysisActivity extends BaseActivity {
         int wrongCount = 0, skipCount = 0;
         for (int i = 0; i < qs.size(); i++) {
             int a = s.answers[i];
+            if (qs.get(i).isCancelled()) continue;
             if (a == Scoring.NONE) skipCount++;
             else if (a != qs.get(i).answerIndex) wrongCount++;
         }
@@ -440,8 +448,8 @@ public class MockAnalysisActivity extends BaseActivity {
                 for (int i = 0; i < qs.size(); i++) {
                     Question q = qs.get(i);
                     int a = s.answers[i];
-                    boolean isSkip = a == Scoring.NONE;
-                    boolean isWrong = !isSkip && a != q.answerIndex;
+                    boolean isSkip = a == Scoring.NONE && !q.isCancelled();
+                    boolean isWrong = a != Scoring.NONE && !q.isCancelled() && a != q.answerIndex;
                     if (filter[0] == 0 && !isWrong) continue;
                     if (filter[0] == 1 && !isSkip) continue;
                     LinearLayout c = card();
@@ -449,7 +457,11 @@ public class MockAnalysisActivity extends BaseActivity {
                     top.addView(UI.text(MockAnalysisActivity.this, "प्रश्न " + (i + 1) + " · " + Subjects.label(q.subjectCode), 12, UI.MUTED, UI.BOLD), UI.lpW(1));
                     String mine;
                     int bg, fg;
-                    if (a == Scoring.NONE) {
+                    if (q.isCancelled()) {
+                        mine = "गिना नहीं गया";
+                        bg = UI.SAFFRON_BG;
+                        fg = UI.SAFFRON_INK;
+                    } else if (a == Scoring.NONE) {
                         mine = "खाली";
                         bg = UI.WRONG_BG;
                         fg = UI.WRONG_INK;
@@ -465,12 +477,14 @@ public class MockAnalysisActivity extends BaseActivity {
                     top.addView(UI.tag(MockAnalysisActivity.this, mine, bg, fg));
                     c.addView(top);
                     QuestionView.bind(MockAnalysisActivity.this, c, q, 15);
-                    LinearLayout answer = UI.row(MockAnalysisActivity.this);
-                    answer.addView(UI.text(MockAnalysisActivity.this, "उत्तर: " + letters.charAt(q.answerIndex) + ".", 14, UI.CORRECT_INK, UI.BOLD));
-                    LinearLayout.LayoutParams optionParams = UI.lpW(1);
-                    optionParams.leftMargin = UI.dp(MockAnalysisActivity.this, 6);
-                    answer.addView(QuestionView.option(MockAnalysisActivity.this, q, q.answerIndex), optionParams);
-                    UI.add(c, answer, 8);
+                    if (!q.isCancelled()) {
+                        LinearLayout answer = UI.row(MockAnalysisActivity.this);
+                        answer.addView(UI.text(MockAnalysisActivity.this, "उत्तर: " + letters.charAt(q.answerIndex) + ".", 14, UI.CORRECT_INK, UI.BOLD));
+                        LinearLayout.LayoutParams optionParams = UI.lpW(1);
+                        optionParams.leftMargin = UI.dp(MockAnalysisActivity.this, 6);
+                        answer.addView(QuestionView.option(MockAnalysisActivity.this, q, q.answerIndex), optionParams);
+                        UI.add(c, answer, 8);
+                    }
                     UI.add(c, UI.lines(UI.text(MockAnalysisActivity.this, q.explanation, 13, UI.INK2, UI.REG), 1.35f), 6);
                     UI.add(list, c, shown == 0 ? 0 : 10);
                     shown++;

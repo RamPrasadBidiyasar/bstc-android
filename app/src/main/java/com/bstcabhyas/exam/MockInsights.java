@@ -18,7 +18,7 @@ public final class MockInsights {
         int n = 0, wrong = 0;
         for (int i = 0; i < qs.size(); i++) {
             int a = s.answers[i];
-            if (a == Scoring.NONE || s.secs[i] >= underSecs) continue;
+            if (a == Scoring.NONE || s.secs[i] >= underSecs || qs.get(i).isCancelled()) continue;
             n++;
             if (a != qs.get(i).answerIndex) wrong++;
         }
@@ -80,7 +80,7 @@ public final class MockInsights {
         LinkedHashMap<Format, int[]> out = new LinkedHashMap<>();
         for (int i = 0; i < qs.size(); i++) {
             int a = answers[i];
-            if (a == Scoring.NONE) continue;
+            if (a == Scoring.NONE || qs.get(i).isCancelled()) continue;
             Question q = qs.get(i);
             int[] v = out.get(q.format);
             if (v == null) out.put(q.format, v = new int[2]);
@@ -90,7 +90,7 @@ public final class MockInsights {
         return out;
     }
 
-    /** "▲ 15" / "▼ 6" against the previous mock, or null when there is none. */
+    /** "▲ 15" / "▼ 6" against the previous paper, or null when there is none. */
     public static String delta(final int now, final Integer before) {
         if (before == null) {
             return null;

@@ -33,13 +33,26 @@ public final class Weakest {
         return best;
     }
 
+    /**
+     * Returns how many questions of the bank were answered at least once. Past papers are not part of it.
+     *
+     * @param bank     Question bank
+     * @param progress Learner's progress
+     * @return Number of questions, at most the size of {@link Bank#all()}
+     */
+    public static int seen(final Bank bank, final Progress progress) {
+        int seen = 0;
+        for (Question question : bank.all()) {
+            if (progress.attempts.containsKey(question.id)) {
+                seen++;
+            }
+        }
+        return seen;
+    }
+
     /** Percent of all MCQs in the bank answered at least once. */
     public static int coverage(Bank bank, Progress p) {
-        int seen = 0;
-        for (Question q : bank.all()) {
-            if (p.attempts.containsKey(q.id)) seen++;
-        }
         int total = bank.all().size();
-        return total == 0 ? 0 : (int) Math.floor(seen * 100.0 / total);
+        return total == 0 ? 0 : (int) Math.floor(seen(bank, p) * 100.0 / total);
     }
 }

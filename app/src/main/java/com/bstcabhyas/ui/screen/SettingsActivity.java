@@ -44,8 +44,7 @@ public class SettingsActivity extends BaseActivity {
     private void render() {
         body.removeAllViews();
         final Progress p = progress();
-        int bankTotal = com.bstcabhyas.data.BankStore.get(this).all().size();
-        Plan.syncAutoGoal(p, bankTotal);
+        Plan.syncAutoGoal(p, com.bstcabhyas.data.BankStore.get(this));
         body.addView(UI.backLink(this, "प्रगति"));
         UI.add(body, UI.text(this, "सेटिंग्स", 26, UI.INK, UI.BOLD), 6);
 

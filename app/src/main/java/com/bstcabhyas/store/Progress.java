@@ -2,6 +2,7 @@ package com.bstcabhyas.store;
 
 import com.bstcabhyas.data.Question;
 import com.bstcabhyas.exam.MockSession;
+import com.bstcabhyas.exam.PastPaper;
 import com.bstcabhyas.exam.Plan;
 import com.bstcabhyas.exam.Scoring;
 import com.bstcabhyas.sched.Rating;
@@ -146,12 +147,12 @@ public final class Progress {
 
     /**
      * Counts a submitted mock's answers as practice: attempts, today's goal and XP, and wrong ones go into
-     * revision. Blank answers are not attempts.
+     * revision. Blank answers and cancelled questions are not attempts.
      */
     public void recordMock(List<Question> qs, MockSession s, long now) {
         for (int k = 0; k < qs.size() && k < s.answers.length; k++) {
             int a = s.answers[k];
-            if (a == Scoring.NONE) continue;
+            if (a == Scoring.NONE || qs.get(k).isCancelled()) continue;
             record(qs.get(k), a, now, s.secs[k] * 1000L);
         }
     }
@@ -221,24 +222,37 @@ public final class Progress {
         return n;
     }
 
-    /** Mocks submitted so far. */
-    public int mocksDone() {
-        int n = 0;
-        for (MockSession m : mocks.values()) if (m.submitted) n++;
-        return n;
+    /**
+     * Returns the submitted papers of one kind in the order they were submitted.
+     *
+     * @param isPast {@code true} for the past papers, {@code false} for the mocks
+     * @return Sessions, oldest first
+     */
+    public List<MockSession> submitted(final boolean isPast) {
+        List<MockSession> sessions = new ArrayList<>();
+        for (MockSession session : mocks.values()) {
+            if (session.submitted && PastPaper.isPast(session.paper) == isPast) {
+                sessions.add(session);
+            }
+        }
+        Collections.sort(sessions, new Comparator<MockSession>() {
+            @Override
+            public int compare(final MockSession first, final MockSession second) {
+                return Long.compare(first.submittedAt, second.submittedAt);
+            }
+        });
+        return sessions;
     }
 
     /**
      * Returns the day on which each submitted mock was taken.
      *
-     * @return Paper number to date, without unfinished mocks
+     * @return Paper number to date, without unfinished mocks and without past papers
      */
     public Map<Integer, LocalDate> mockDates() {
         Map<Integer, LocalDate> dates = new HashMap<>();
-        for (MockSession mock : mocks.values()) {
-            if (mock.submitted) {
-                dates.put(mock.paper, Instant.ofEpochMilli(mock.submittedAt).atZone(zone).toLocalDate());
-            }
+        for (MockSession mock : submitted(false)) {
+            dates.put(mock.paper, Instant.ofEpochMilli(mock.submittedAt).atZone(zone).toLocalDate());
         }
         return dates;
     }

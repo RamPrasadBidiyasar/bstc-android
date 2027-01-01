@@ -107,7 +107,7 @@ public class PlanTest {
         assertFalse(progress.goalCustom);
         progress.goalCustom = true;
         progress.goal = 70;
-        Plan.syncAutoGoal(progress, 6694);
+        Plan.syncAutoGoal(progress, RevisionDeckTest.bank());
         assertEquals(70, progress.goal);
     }
 }

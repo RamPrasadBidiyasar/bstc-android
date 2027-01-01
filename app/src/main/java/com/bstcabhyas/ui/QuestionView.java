@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.bstcabhyas.data.Format;
 import com.bstcabhyas.data.Question;
+import com.bstcabhyas.exam.PastPaper;
 import java.util.List;
 import java.util.Locale;
 
@@ -39,13 +40,14 @@ public final class QuestionView {
      * Returns where a question comes from.
      *
      * @param question Question to describe
-     * @return Text such as "मॉक 03 · Q12" or "2026 पाली 1 · Q12"
+     * @return Text such as "मॉक 03 · Q12" or "2025 · पाली 1 · Q12"
      */
     public static String sourceLabel(final Question question) {
         if (question.isMock()) {
             return String.format(Locale.US, "मॉक %02d · Q%d", question.paper, question.qNo);
         }
-        return question.pyq ? String.format(Locale.US, "2026 पाली %d · Q%d", question.paper, question.qNo) : "अभ्यास प्रश्न";
+        PastPaper paper = PastPaper.of(question.paper);
+        return paper == null ? "अभ्यास प्रश्न" : paper.title + " · Q" + question.qNo;
     }
 
     /** The question text, 18sp bold; "which is NOT" questions get the negative word underlined. */

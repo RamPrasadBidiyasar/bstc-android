@@ -1,13 +1,15 @@
 """Packs the BSTC questions into app/src/main/assets: bank.tsv and pics/*.png.
 
 Reads, from the BSTC folder: Questions/{mental,rajasthan,teaching,hindi,english}.json (practice),
-Questions/official_2026.json (both 2026 papers) and Mocks/mock_NN.json.
+Questions/official_2026.json and Questions/past_papers.json (papers of earlier years, past_papers.json being written by
+Tools/past_build.py there) and Mocks/mock_NN.json.
 
 bank.tsv has one line per question, 17 tab-separated fields in this order:
 id, set, paper, q_no, subject_code, topic, format, question, picture, statements, table, options, option_pictures,
 answer_index, answer_text, explanation, pyq
 Lists are joined with U+001F, table rows with U+001E (cells U+001F). Inside text, a tab becomes U+001D and a newline
-becomes the two characters backslash-n. All text is NFC-normalised.
+becomes the two characters backslash-n. All text is NFC-normalised. A past-paper question that is not counted has the
+answer index -1.
 
 Pictures are drawn at twice their dp size. SVG pictures need Google Chrome; all of them need Pillow.
 Run: <venv>/bin/python tools/pack_bank.py [--no-pics]
@@ -30,6 +32,9 @@ US, RS = '\u001f', '\u001e'
 # subject code -> (practice file, part letter in targets.json)
 SUBJECTS = {'mental': ('mental', 'A'), 'raj': ('rajasthan', 'B'), 'teach': ('teaching', 'C'),
             'eng': ('english', 'D1'), 'hindi': ('hindi', 'D2')}
+# paper in the question files -> its number in the app, which is a key of saved progress: never renumber, only add
+PAST_PAPERS = {'2026-s1': 201, '2026-s2': 202, '2025-s1': 203, '2025-s2': 204, '2024': 205, '2018': 206,
+               '2021': 207, '2019': 208, '2020': 209, '2017': 210, '2016': 211}
 # tags used only by the official papers -> practice topic
 SAME_TOPIC = {'cs': 'co'}
 # topics whose direct questions also become revision flashcards (question on the front, answer on the back)
@@ -83,7 +88,7 @@ def layout(text, topic):
     if topic == 'rc' or ASKS.search(lines[-1]) and '__' not in lines[-1] and topic not in ('nr', 'te', 'ks'):
         question, rest = lines[-1], lines[:-1]
         rest[0] = re.sub(r'^Read the passage[^:]*:\s*', '', rest[0])
-        if re.match(r'Read the (following )?passage', rest[0]):
+        if re.match(r'Read the (following |given )?passage', rest[0]):
             rest = rest[1:]
     elif all(x.startswith('कथन') for x in lines):
         question, rest = 'दोनों कथन पढ़कर सही विकल्प चुनिए:', lines
@@ -174,7 +179,7 @@ def problems(rows):
             continue
         if len(r[11]) != 4 or not all(o.strip() for o in r[11]):
             out.append((r[0], 'needs 4 filled options'))
-        if r[13] not in (0, 1, 2, 3):
+        if r[13] not in (0, 1, 2, 3) and not (r[1] == 'past_paper' and r[13] == -1):
             out.append((r[0], 'no answer'))
         if not r[15]:
             out.append((r[0], 'no explanation'))
@@ -221,8 +226,10 @@ def draw_pictures(names):
     folder.mkdir(parents=True)
     svgs = {}
     for name in names:
-        crop = SRC / 'Questions/official_pics' / (name + '.png')
-        if crop.exists():
+        crops = [p for p in (SRC / 'Questions/official_pics' / (name + '.png'), SRC / 'Questions/past/pics' / (name + '.png'))
+                 if p.exists()]
+        if crops:
+            crop = crops[0]
             image = Image.open(crop).convert('RGB')     # 5 px per point; the app shows 1.5 dp per point
             save(image.resize((round(image.width * .6), round(image.height * .6)), Image.LANCZOS), folder / (name + '.png'))
             continue
@@ -246,12 +253,12 @@ def main():
         order = list(topics_of[code])
         qs.sort(key=lambda q: order.index(q['topic']))      # topics appear in the order of targets.json
         rows += [row(q, code, topics_of[code], 'practice', 0, 0, q['a'], q['x'], False) for q in qs]
-    for q in json.loads((SRC / 'Questions/official_2026.json').read_text(encoding='utf-8')):
-        if q['answer'] not in 'ABCD':
-            continue                                         # cancelled by the exam body
-        code = next(c for c, t in topics_of.items() if SAME_TOPIC.get(q['topic'], q['topic']) in t and part_of(q['n']) == c)
-        shift = int(q['paper'][-1])
-        rows.append(row(q, code, topics_of[code], 'official_2026', shift, q['n'], 'ABCD'.index(q['answer']), q.get('x', ''), True))
+    past = [q for name in ('official_2026', 'past_papers')
+            for q in json.loads((SRC / f'Questions/{name}.json').read_text(encoding='utf-8'))]
+    for q in past:
+        code = q.get('subject') or part_of(q['n'])
+        answer = 'ABCD'.index(q['answer']) if q['answer'] in 'ABCD' else -1     # -1: dropped, not counted
+        rows.append(row(q, code, topics_of[code], 'past_paper', PAST_PAPERS[q['paper']], q['n'], answer, q.get('x', ''), True))
     for path in sorted((SRC / 'Mocks').glob('mock_*.json')):
         paper = int(path.stem[-2:])
         for q in json.loads(path.read_text(encoding='utf-8'))['questions']:
@@ -273,7 +280,7 @@ def main():
 
 
 def part_of(n):
-    """Subject of question {@code n} in the official papers: 50 + 50 + 50 + English 20 + Hindi 30."""
+    """Subject of question n in a complete paper: 50 + 50 + 50 + English 20 + Hindi 30."""
     return 'mental' if n <= 50 else 'raj' if n <= 100 else 'teach' if n <= 150 else 'eng' if n <= 170 else 'hindi'
 
 

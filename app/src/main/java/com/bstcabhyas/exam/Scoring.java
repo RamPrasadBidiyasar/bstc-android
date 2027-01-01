@@ -44,6 +44,8 @@ public final class Scoring {
      */
     public static final class Result extends Tally {
         public final LinkedHashMap<String, Tally> perSubject = new LinkedHashMap<>();
+        /** Past-paper questions that do not count; they are in none of the other numbers. */
+        public int cancelled;
     }
 
     /**
@@ -57,6 +59,10 @@ public final class Scoring {
         Result result = new Result();
         for (int index = 0; index < questions.size(); index++) {
             Question question = questions.get(index);
+            if (question.isCancelled()) {
+                result.cancelled++;
+                continue;
+            }
             int answer = index < answers.length ? answers[index] : NONE;
             Tally subject = result.perSubject.get(question.subjectCode);
             if (subject == null) {

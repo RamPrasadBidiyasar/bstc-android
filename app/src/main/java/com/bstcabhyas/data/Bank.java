@@ -11,7 +11,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Indexed, read-only view of the questions, with the revision flashcards kept apart. Lookup keys are NFC-normalised.
+ * Indexed, read-only view of the questions, with the revision flashcards and the past papers kept apart. Lookup keys are
+ * NFC-normalised.
  */
 public final class Bank {
     private final List<Question> all;
@@ -19,6 +20,7 @@ public final class Bank {
     private final Map<String, List<Question>> bySubject = new HashMap<>();
     private final Map<String, LinkedHashMap<String, List<Question>>> byTopic = new HashMap<>();
     private final TreeMap<Integer, List<Question>> mocks = new TreeMap<>();
+    private final TreeMap<Integer, List<Question>> pastPapers = new TreeMap<>();
     private final List<Question> cards;
 
     /**
@@ -33,6 +35,8 @@ public final class Bank {
             byId.put(row.id, row);
             if (row.format == Format.SHORT_ANSWER) {
                 flashcards.add(row);
+            } else if (row.isPastPaper()) {
+                addTo(pastPapers, row);
             } else {
                 questions.add(row);
                 index(row);
@@ -40,7 +44,9 @@ public final class Bank {
         }
         all = Collections.unmodifiableList(questions);
         cards = Collections.unmodifiableList(flashcards);
-        for (List<Question> paper : mocks.values()) {
+        List<List<Question>> papers = new ArrayList<>(mocks.values());
+        papers.addAll(pastPapers.values());
+        for (List<Question> paper : papers) {
             Collections.sort(paper, new Comparator<Question>() {
                 @Override
                 public int compare(final Question first, final Question second) {
@@ -59,13 +65,17 @@ public final class Bank {
         }
         list(topics, nfc(question.topic)).add(question);
         if (question.isMock()) {
-            List<Question> paper = mocks.get(question.paper);
-            if (paper == null) {
-                paper = new ArrayList<>();
-                mocks.put(question.paper, paper);
-            }
-            paper.add(question);
+            addTo(mocks, question);
         }
+    }
+
+    private static void addTo(final TreeMap<Integer, List<Question>> papers, final Question question) {
+        List<Question> paper = papers.get(question.paper);
+        if (paper == null) {
+            paper = new ArrayList<>();
+            papers.put(question.paper, paper);
+        }
+        paper.add(question);
     }
 
     private static List<Question> list(Map<String, List<Question>> m, String key) {
@@ -81,10 +91,42 @@ public final class Bank {
     /**
      * Returns every question with options, mock papers included.
      *
-     * @return Questions in bank order, without the flashcards
+     * @return Questions in bank order, without the flashcards and the past papers
      */
     public List<Question> all() {
         return all;
+    }
+
+    /**
+     * Returns every question with options, past papers included.
+     *
+     * @return The questions of {@link #all()}, then those of the past papers
+     */
+    public List<Question> withPast() {
+        List<Question> questions = new ArrayList<>(all);
+        for (List<Question> paper : pastPapers.values()) {
+            questions.addAll(paper);
+        }
+        return questions;
+    }
+
+    /**
+     * Returns what earlier exams asked from a subject.
+     *
+     * @param code  Subject code
+     * @param topic Topic name, or {@code null} for the whole subject
+     * @return Past-paper questions, oldest paper number first
+     */
+    public List<Question> pastBySubject(final String code, final String topic) {
+        List<Question> questions = new ArrayList<>();
+        for (List<Question> paper : pastPapers.values()) {
+            for (Question question : paper) {
+                if (question.subjectCode.equals(code) && (topic == null || nfc(question.topic).equals(nfc(topic)))) {
+                    questions.add(question);
+                }
+            }
+        }
+        return questions;
     }
 
     /**
@@ -125,17 +167,21 @@ public final class Bank {
     }
 
     /**
-     * Returns one mock paper.
+     * Returns one mock or past paper.
      *
      * @param paper Paper number
      * @return Its questions in question-number order; empty when there is no such paper
      */
     public List<Question> mock(final int paper) {
-        List<Question> questions = mocks.get(paper);
+        List<Question> questions = (paper > Question.PAST_PAPER_OFFSET ? pastPapers : mocks).get(paper);
         return questions == null ? Collections.<Question>emptyList() : Collections.unmodifiableList(questions);
     }
 
     public List<Integer> mockPapers() {
         return new ArrayList<>(mocks.keySet());
+    }
+
+    public List<Integer> pastPapers() {
+        return new ArrayList<>(pastPapers.keySet());
     }
 }

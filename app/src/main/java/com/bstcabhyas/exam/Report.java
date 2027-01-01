@@ -42,7 +42,8 @@ public final class Report {
         StringBuilder b = new StringBuilder();
         b.append("BSTC अभ्यास रिपोर्ट, ").append(STAMP.format(Instant.ofEpochMilli(now).atZone(p.zone))).append('\n');
         b.append("प्रश्न हल: ").append(t[0]).append(" · सटीकता: ").append(Stats.accuracy(t[2], t[1]));
-        b.append(" · मॉक: ").append(p.mocksDone()).append(" / ").append(bank.mockPapers().size());
+        b.append(" · मॉक: ").append(p.submitted(false).size()).append(" / ").append(bank.mockPapers().size());
+        b.append(" · पुराने पेपर: ").append(p.submitted(true).size()).append(" / ").append(bank.pastPapers().size());
         return b.toString();
     }
 
@@ -125,7 +126,8 @@ public final class Report {
                 .append(" · by rung (1d/3d/7d/21d/mastered): ");
         for (int i = 0; i < rungs.length; i++) b.append(i == 0 ? "" : "/").append(rungs[i]);
         b.append('\n');
-        b.append("Mocks submitted: ").append(p.mocksDone()).append(" of ").append(bank.mockPapers().size()).append('\n');
+        b.append("Mocks submitted: ").append(p.submitted(false).size()).append(" of ").append(bank.mockPapers().size())
+                .append(" · past papers: ").append(p.submitted(true).size()).append(" of ").append(bank.pastPapers().size()).append('\n');
         int done = 0, started = 0, total = 0;
         if (notes != null) {
             for (String code : notes.subjects()) {
@@ -214,10 +216,10 @@ public final class Report {
             any = true;
             Scoring.Result r = Scoring.score(qs, s.answers);
             long mins = s.elapsed(now) / 60_000L;
-            b.append("Mock ").append(e.getKey()).append(s.submitted ? " — submitted " + STAMP.format(Instant.ofEpochMilli(s.submittedAt).atZone(p.zone)) : " — not submitted")
+            b.append(PastPaper.isPast(e.getKey()) ? "Past paper " + PastPaper.titleOf(e.getKey()) : "Mock " + e.getKey()).append(s.submitted ? " — submitted " + STAMP.format(Instant.ofEpochMilli(s.submittedAt).atZone(p.zone)) : " — not submitted")
                     .append(" · mode ").append(s.mode).append(" · time ").append(mins).append(" min\n");
-            b.append("  marks ").append(r.marks()).append(" / ").append(qs.size() * Scoring.RIGHT_MARKS).append(" · right ").append(r.right).append(" · wrong ").append(r.wrong)
-                    .append(" · blank ").append(r.blank).append('\n');
+            b.append("  marks ").append(r.marks()).append(" / ").append(r.questions() * Scoring.RIGHT_MARKS).append(" · right ").append(r.right).append(" · wrong ").append(r.wrong)
+                    .append(" · blank ").append(r.blank).append(r.cancelled == 0 ? "" : " · not counted " + r.cancelled).append('\n');
             b.append("  by subject (right/wrong/blank = marks):");
             for (Map.Entry<String, Scoring.Tally> x : r.perSubject.entrySet()) {
                 Scoring.Tally tally = x.getValue();
@@ -231,7 +233,7 @@ public final class Report {
             }
             b.append('\n');
         }
-        if (!any) b.append("No mock started yet.\n");
+        if (!any) b.append("No mock or past paper started yet.\n");
         b.append('\n');
     }
 
@@ -266,7 +268,7 @@ public final class Report {
 
     private static void missed(StringBuilder b, Bank bank, Progress p) {
         List<Question> wrong = new ArrayList<>();
-        for (Question q : bank.all()) {
+        for (Question q : bank.withPast()) {
             Progress.Attempt a = p.attempts.get(q.id);
             if (a != null && !a.lastRight) wrong.add(q);
         }

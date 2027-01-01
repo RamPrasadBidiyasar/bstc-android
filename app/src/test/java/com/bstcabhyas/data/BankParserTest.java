@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.bstcabhyas.exam.PastPaper;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
@@ -97,10 +98,10 @@ public class BankParserTest {
     @Test
     public void everyQuestionCanBeShownAndMarked() {
         Set<String> ids = new HashSet<>();
-        for (Question question : shipped.all()) {
+        for (Question question : shipped.withPast()) {
             assertTrue(question.id, ids.add(question.id));
             assertEquals(question.id, 4, question.options.size());
-            assertTrue(question.id, question.answerIndex >= 0 && question.answerIndex < 4);
+            assertTrue(question.id, question.isCancelled() || question.answerIndex >= 0 && question.answerIndex < 4);
             assertFalse(question.id, question.explanation.isEmpty());
             assertTrue(question.id, question.optionPictures.isEmpty() || question.optionPictures.size() == 4);
             for (List<String> row : question.table) {
@@ -112,7 +113,7 @@ public class BankParserTest {
     @Test
     public void everyPictureIsShipped() {
         int pictures = 0;
-        for (Question question : shipped.all()) {
+        for (Question question : shipped.withPast()) {
             for (String name : question.optionPictures) {
                 assertTrue(name, new File("src/main/assets/pics/" + name + ".png").isFile());
             }
@@ -125,13 +126,20 @@ public class BankParserTest {
     }
 
     @Test
-    public void bothOfficialPapersAreMarkedAsAsked() {
-        int asked = 0;
-        for (Question question : shipped.all()) {
-            if (question.pyq) {
-                asked++;
+    public void everyPastPaperIsCompleteAndNamed() {
+        int cancelled = 0;
+        assertEquals(PastPaper.values().length, shipped.pastPapers().size());
+        for (PastPaper paper : PastPaper.values()) {
+            List<Question> questions = shipped.mock(paper.number);
+            assertEquals(paper.name(), paper == PastPaper.P2021 ? 198 : paper == PastPaper.P2016 ? 199 : Subjects.EXAM_QUESTIONS, questions.size());
+            for (int index = 0; index < questions.size(); index++) {
+                Question question = questions.get(index);
+                assertEquals(index + 1, question.qNo);
+                assertTrue(question.id, question.pyq);
+                assertTrue(question.id, question.answerIndex < 4);
+                cancelled += question.isCancelled() ? 1 : 0;
             }
         }
-        assertEquals("400 questions, one cancelled by the exam body", 399, asked);
+        assertEquals("2026 S2: 72; 2024: 11, 67; 2021: 76; 2019: 42, 194; 2018: 28, 33, 67; 2017: 198; 2016: 182", 11, cancelled);
     }
 }

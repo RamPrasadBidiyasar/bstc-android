@@ -69,7 +69,7 @@ public class PracticeSetTest {
 
     @Test
     public void pyqOnly() {
-        List<Question> pool = Arrays.asList(q("a"), q("p", Format.SINGLE, true, "official_2026", 0), q("b"));
+        List<Question> pool = Arrays.asList(q("a"), q("p", Format.SINGLE, true, "earlier exam", 0), q("b"));
         assertEquals(Collections.singletonList("p"), ids(PracticeSet.build(pool, fresh(), 15, PracticeSet.Mode.PYQ_ONLY, 1, NOW)));
     }
 

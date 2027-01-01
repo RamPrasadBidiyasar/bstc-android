@@ -1,5 +1,6 @@
 package com.bstcabhyas.ui.screen;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -29,7 +30,7 @@ public class TopicActivity extends BaseActivity {
             {"learn", "सीखें", "हर उत्तर के बाद व्याख्या, कोई टाइमर नहीं"},
             {"timed", "टाइम्ड 20", "54 सेकंड/प्रश्न, अंत में व्याख्या"},
             {"format", "ख़ास प्रारूप", "चित्र, स्थिति, कथन, सुमेलन, ‘नहीं’"},
-            {"pyq", "2026 के प्रश्न", "असली परीक्षा की दोनों पालियों से"},
+            {"pyq", "पुराने पेपर", "जो पेपर आप दे चुके, उनके प्रश्न"},
     };
     private static final int PYQ_CAP = 50;
 
@@ -49,7 +50,10 @@ public class TopicActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (topics != null) renderTopics();
+        if (topics != null) {
+            renderModes();
+            renderTopics();
+        }
     }
 
     private void buildSubject() {
@@ -103,7 +107,7 @@ public class TopicActivity extends BaseActivity {
         bar.addView(notes, new LinearLayout.LayoutParams(UI.dp(this, 52), UI.dp(this, 52)));
         Guide.show(this, "topic",
                 Guide.step(modes, "अभ्यास का तरीका चुनें",
-                        "'सीखें' में हर उत्तर के बाद व्याख्या आती है, 'टाइम्ड 20' परीक्षा जैसी गति के लिए है, '2026 के प्रश्न' असली परीक्षा से हैं।"),
+                        "'सीखें' में हर उत्तर के बाद व्याख्या आती है, 'टाइम्ड 20' परीक्षा जैसी गति के लिए है, 'पुराने पेपर' में उन असली पेपरों के प्रश्न हैं जो आप मॉक टैब से दे चुके।"),
                 Guide.step(notes, "इस विषय के नोट्स",
                         "यह किताब वाला बटन इस विषय के नोट्स खोलता है। पहले नोट्स पढ़ें, फिर उसी टॉपिक का अभ्यास करें।"));
         cta = UI.button(this, "", UI.INDIGO, UI.CARD);
@@ -122,7 +126,7 @@ public class TopicActivity extends BaseActivity {
     }
 
     private int pyqCount() {
-        return Math.min(PYQ_CAP, PracticeSet.build(bank.bySubject(subject), progress(), PYQ_CAP, PracticeSet.Mode.PYQ_ONLY, 1, 0).size());
+        return Math.min(PYQ_CAP, PracticeSet.build(bank.pastBySubject(subject, null), progress(), PYQ_CAP, PracticeSet.Mode.PYQ_ONLY, 1, 0).size());
     }
 
     private void renderModes() {
@@ -157,7 +161,10 @@ public class TopicActivity extends BaseActivity {
         switch (mode) {
             case "timed": label = "टाइम्ड शुरू करें · " + PracticeSet.TIMED_SIZE + " प्रश्न"; break;
             case "format": label = "ख़ास प्रारूप · " + PracticeSet.SIZE + " प्रश्न"; break;
-            case "pyq": label = "2026 के प्रश्न · " + pyqCount() + " प्रश्न"; break;
+            case "pyq":
+                int asked = pyqCount();
+                label = asked == 0 ? "पहले कोई पुराना पेपर दें" : "पुराने पेपर · " + asked + " प्रश्न";
+                break;
             default: label = "सीखना शुरू करें · " + PracticeSet.SIZE + " प्रश्न"; break;
         }
         cta.setText(label);
@@ -174,6 +181,12 @@ public class TopicActivity extends BaseActivity {
                 Nav.practice(this, subject, topic, PracticeSet.Mode.FORMATS.name(), null, null);
                 break;
             case "pyq":
+                if (pyqCount() == 0) {
+                    Intent papers = Nav.intent(this, "MocksActivity");
+                    papers.putExtra(MocksActivity.EXTRA_PAST, true);
+                    Nav.open(this, papers);
+                    return;
+                }
                 Nav.practice(this, subject, topic, PracticeSet.Mode.PYQ_ONLY.name(), null, null, false, PYQ_CAP);
                 break;
             default:

@@ -9,9 +9,13 @@ import java.util.List;
 public final class Question {
     /** Set name of the mock papers' questions. */
     public static final String MOCK_SET = "mock_paper";
+    /** Set name of the official papers of earlier years. */
+    public static final String PAST_PAPER_SET = "past_paper";
+    /** Past papers are numbered from 201, so that they share the saved sessions with the mocks. */
+    public static final int PAST_PAPER_OFFSET = 200;
 
     public final String id, set;
-    /** Mock paper number, or the shift (1 or 2) of an official 2026 paper; 0 for practice questions. */
+    /** Mock number, or past-paper number above {@link #PAST_PAPER_OFFSET}; 0 for practice questions. */
     public final int paper;
     /** Question number in its paper; 0 for practice questions. */
     public final int qNo;
@@ -26,7 +30,7 @@ public final class Question {
     public final List<String> options;
     /** Picture name of each option; empty when the options are text. */
     public final List<String> optionPictures;
-    /** Index of the right option; -1 for flashcards. */
+    /** Index of the right option; -1 for flashcards and for past-paper questions that do not count. */
     public final int answerIndex;
     /** The back of a flashcard; empty for questions with options. */
     public final String answerText;
@@ -62,6 +66,19 @@ public final class Question {
         return MOCK_SET.equals(set);
     }
 
+    public boolean isPastPaper() {
+        return PAST_PAPER_SET.equals(set);
+    }
+
+    /**
+     * Returns whether a past-paper question does not count: the exam body dropped it, or none of its options is right.
+     *
+     * @return {@code true} when it can be shown but not marked
+     */
+    public boolean isCancelled() {
+        return isPastPaper() && answerIndex < 0;
+    }
+
     /**
      * Collects a question's fields; everything not set stays empty.
      */
@@ -85,7 +102,7 @@ public final class Question {
         /**
          * Places the question in a paper.
          *
-         * @param paper Mock number or official shift
+         * @param paper Mock or past-paper number
          * @param qNo   Question number in that paper
          * @return This builder
          */
