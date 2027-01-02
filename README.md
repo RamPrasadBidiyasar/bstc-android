@@ -44,7 +44,7 @@ All content comes from `~/Documents/Learning/BSTC`:
 python3 tools/pack_notes.py            # the five notes books
 ```
 
-- `assets/bank.tsv`: 4,295 practice questions, 2,000 in ten mocks, 2,197 in eleven past papers, and flashcards made from direct practice questions. The packer stops when a question has no
+- `assets/bank.tsv`: 4,295 practice questions, 4,000 in twenty mocks, 2,197 in eleven past papers, and flashcards made from direct practice questions. The packer stops when a question has no
   explanation, no answer or not exactly four options.
 - `assets/pics/`: pictures of questions and options, two pixels per dp.
 - `assets/notes/`: chapter HTML with the PDFs' stylesheet, fonts and diagrams. `tools/notes_topics.tsv` links chapters
@@ -65,7 +65,7 @@ phases, mock dates and daily goal follow it.
 
 ## Screens
 
-Home (आज) · Subjects (विषय) → Topic → Practice · Notes → chapter reader · Mocks (मॉक) → ten mocks or past papers → live paper → result ·
+Home (आज) · Subjects (विषय) → Topic → Practice · Notes → chapter reader · Mocks (मॉक) → twenty mocks or past papers → live paper → result ·
 Revision (रिवीजन) · Progress (प्रगति) → Settings. Progress stays in the app's private files; nothing leaves the phone
 unless the learner shares the progress report.
 

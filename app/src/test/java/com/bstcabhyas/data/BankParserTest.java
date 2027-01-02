@@ -76,7 +76,7 @@ public class BankParserTest {
 
     @Test
     public void everyMockHasTheExamsSplit() {
-        assertEquals(10, shipped.mockPapers().size());
+        assertEquals(20, shipped.mockPapers().size());
         for (int paper : shipped.mockPapers()) {
             List<Question> questions = shipped.mock(paper);
             assertEquals(Subjects.EXAM_QUESTIONS, questions.size());
